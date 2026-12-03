@@ -88,13 +88,16 @@ pub(super) fn stat_card(
     egui::Frame::group(ui.style())
         .fill(theme::SURFACE)
         .stroke(Stroke::new(1.0_f32, theme::BORDER))
-        .inner_margin(12.0)
+        .inner_margin(egui::Margin::symmetric(10, 7))
         .show(ui, |ui| {
-            ui.set_width((width - 24.0).max(0.0));
+            ui.set_width((width - 20.0).max(0.0));
             ui.vertical(|ui| {
                 ui.label(RichText::new(title).size(9.0).strong().color(theme::MUTED));
-                ui.label(RichText::new(value).size(20.0).strong().color(accent));
-                ui.label(RichText::new(detail).size(10.0).color(theme::MUTED));
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(value).size(18.0).strong().color(accent));
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(detail).size(10.0).color(theme::MUTED));
+                });
             });
         });
 }

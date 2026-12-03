@@ -13,17 +13,17 @@ pub(super) fn render(manager: &mut ProjectManager, ctx: &egui::Context) {
         .frame(
             egui::Frame::new()
                 .fill(theme::BACKGROUND)
-                .inner_margin(Margin::symmetric(26, 22)),
+                .inner_margin(Margin::symmetric(20, 16)),
         )
         .show(ctx, |ui| {
             render_title(manager, ui);
-            ui.add_space(16.0);
+            ui.add_space(10.0);
             render_summary(manager, ui);
-            ui.add_space(14.0);
+            ui.add_space(10.0);
             render_search_and_filters(manager, ui);
-            ui.add_space(12.0);
+            ui.add_space(8.0);
             render_actions(manager, ui);
-            ui.add_space(14.0);
+            ui.add_space(10.0);
             render_project_table(manager, ui);
         });
 }
@@ -120,7 +120,7 @@ fn render_search_and_filters(manager: &mut ProjectManager, ui: &mut egui::Ui) {
             .hint_text("  Search projects by name, language, or path…")
             .desired_width(f32::INFINITY),
     );
-    ui.add_space(8.0);
+    ui.add_space(6.0);
 
     let kinds: Vec<_> = ProjectKind::all()
         .iter()
@@ -205,7 +205,7 @@ fn render_project_table(manager: &mut ProjectManager, ui: &mut egui::Ui) {
         .collect();
 
     ui.horizontal(|ui| {
-        let width = ui.available_width();
+        let width = (ui.available_width() - ui.spacing().item_spacing.x * 3.0).max(0.0);
         header_cell(ui, width * 0.43, "PROJECT");
         header_cell(ui, width * 0.29, "LOCATION");
         header_cell(ui, width * 0.14, "UPDATED");
@@ -224,9 +224,10 @@ fn render_project_table(manager: &mut ProjectManager, ui: &mut egui::Ui) {
         .id_salt("project_table")
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
             for project in projects {
                 render_project_row(manager, ui, &project);
-                ui.add_space(5.0);
+                ui.add_space(4.0);
             }
         });
 }
@@ -242,6 +243,7 @@ fn render_project_row(manager: &mut ProjectManager, ui: &mut egui::Ui, project: 
         .and_then(|name| name.to_str())
         .unwrap_or("Project");
     let mut open_project = false;
+    let row_width = ui.available_width();
 
     egui::Frame::group(ui.style())
         .fill(if active {
@@ -253,16 +255,17 @@ fn render_project_row(manager: &mut ProjectManager, ui: &mut egui::Ui, project: 
             1.0_f32,
             if active { theme::ACCENT } else { theme::BORDER },
         ))
-        .inner_margin(Margin::symmetric(12, 8))
+        .inner_margin(Margin::symmetric(10, 6))
         .show(ui, |ui| {
-            let width = ui.available_width();
+            ui.set_min_width((row_width - 20.0).max(0.0));
+            let width = (ui.available_width() - ui.spacing().item_spacing.x * 3.0).max(0.0);
             ui.horizontal(|ui| {
                 ui.allocate_ui_with_layout(
-                    vec2(width * 0.43, 42.0),
+                    vec2(width * 0.43, 34.0),
                     Layout::left_to_right(Align::Center),
                     |ui| {
                         ui.add_sized(
-                            [32.0, 32.0],
+                            [28.0, 28.0],
                             egui::Button::new(
                                 RichText::new(project.kind.icon())
                                     .size(12.0)
@@ -283,7 +286,7 @@ fn render_project_row(manager: &mut ProjectManager, ui: &mut egui::Ui, project: 
                 );
 
                 ui.allocate_ui_with_layout(
-                    vec2(width * 0.29, 42.0),
+                    vec2(width * 0.29, 34.0),
                     Layout::left_to_right(Align::Center),
                     |ui| {
                         ui.label(
@@ -296,7 +299,7 @@ fn render_project_row(manager: &mut ProjectManager, ui: &mut egui::Ui, project: 
                 );
 
                 ui.allocate_ui_with_layout(
-                    vec2(width * 0.14, 42.0),
+                    vec2(width * 0.14, 34.0),
                     Layout::left_to_right(Align::Center),
                     |ui| {
                         ui.label(
@@ -308,7 +311,7 @@ fn render_project_row(manager: &mut ProjectManager, ui: &mut egui::Ui, project: 
                 );
 
                 ui.allocate_ui_with_layout(
-                    vec2(width * 0.14, 42.0),
+                    vec2(width * 0.14, 34.0),
                     Layout::left_to_right(Align::Center),
                     |ui| {
                         if active {

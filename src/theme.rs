@@ -28,7 +28,7 @@ pub(crate) fn apply(ctx: &egui::Context) {
     style.visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, TEXT);
     style.visuals.widgets.active.bg_fill = Color32::from_rgb(25, 82, 91);
     style.visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, TEXT);
-    style.spacing.item_spacing = vec2(9.0, 9.0);
-    style.spacing.button_padding = vec2(12.0, 7.0);
+    style.spacing.item_spacing = vec2(8.0, 7.0);
+    style.spacing.button_padding = vec2(10.0, 5.0);
     ctx.set_style(style);
 }
