@@ -116,6 +116,7 @@ jobs:
               --clobber
           } else {
             gh release create "$tag" `
-            dist/rust-project-manager-windows-x64.zip `
-            --title "Rust Project Manager ${{ github.ref_name }}" `
-            --generate-notes
+              dist/rust-project-manager-windows-x64.zip `
+              --title "Rust Project Manager $tag" `
+              --generate-notes
+          }
