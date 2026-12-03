@@ -16,20 +16,25 @@ pub(super) fn render(manager: &mut ProjectManager, ctx: &egui::Context) {
                 .inner_margin(Margin::symmetric(20, 16)),
         )
         .show(ctx, |ui| {
-            render_title(manager, ui);
-            ui.add_space(10.0);
-            render_summary(manager, ui);
-            ui.add_space(10.0);
-            render_search_and_filters(manager, ui);
-            ui.add_space(8.0);
-            render_actions(manager, ui);
-            ui.add_space(10.0);
-            render_project_table(manager, ui);
+            egui::ScrollArea::vertical()
+                .id_salt("projects_page")
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    render_title(manager, ui);
+                    ui.add_space(10.0);
+                    render_summary(manager, ui);
+                    ui.add_space(10.0);
+                    render_search_and_filters(manager, ui);
+                    ui.add_space(8.0);
+                    render_actions(manager, ui);
+                    ui.add_space(10.0);
+                    render_project_table(manager, ui);
+                });
         });
 }
 
 fn render_title(manager: &mut ProjectManager, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.vertical(|ui| {
             ui.label(
                 RichText::new("WORKSPACE")
@@ -156,7 +161,7 @@ fn render_search_and_filters(manager: &mut ProjectManager, ui: &mut egui::Ui) {
 }
 
 fn render_actions(manager: &mut ProjectManager, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let actions = manager
             .project
             .as_ref()

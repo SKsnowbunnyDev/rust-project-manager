@@ -56,7 +56,7 @@ pub(super) fn render(manager: &mut ProjectManager, ctx: &egui::Context) {
                             ui.add(
                                 egui::TextEdit::multiline(&mut manager.output)
                                     .font(egui::TextStyle::Monospace)
-                                    .desired_rows(28)
+                                    .desired_rows(20)
                                     .desired_width(f32::INFINITY)
                                     .code_editor(),
                             );
