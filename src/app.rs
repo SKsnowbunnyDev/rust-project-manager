@@ -1,7 +1,7 @@
 use eframe::egui;
 use std::{
     io::{BufRead, BufReader},
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{Child, Command, ExitStatus, Stdio},
     sync::mpsc::{self, Receiver, Sender},
     thread,
@@ -30,9 +30,10 @@ pub(crate) struct ProjectManager {
     catalog_root: PathBuf,
     projects: Vec<ProjectInfo>,
     project_filter: String,
+    project_kind_filter: Option<ProjectKind>,
     scanning: bool,
-    scan_tx: Sender<(PathBuf, Result<Vec<PathBuf>, String>)>,
-    scan_rx: Receiver<(PathBuf, Result<Vec<PathBuf>, String>)>,
+    scan_tx: Sender<(PathBuf, Result<Vec<ProjectInfo>, String>)>,
+    scan_rx: Receiver<(PathBuf, Result<Vec<ProjectInfo>, String>)>,
     project_name: String,
     project_parent: String,
     create_kind: ProjectKind,
@@ -62,6 +63,7 @@ impl ProjectManager {
             catalog_root: catalog_root.clone(),
             projects: Vec::new(),
             project_filter: String::new(),
+            project_kind_filter: None,
             scanning: false,
             scan_tx,
             scan_rx,
@@ -104,7 +106,7 @@ impl ProjectManager {
 
     fn choose_catalog_root(&mut self) {
         if let Some(folder) = rfd::FileDialog::new()
-            .set_title("Choose a folder to search for Cargo projects")
+            .set_title("Choose a folder to search for projects")
             .pick_folder()
         {
             self.set_catalog_root(folder);
@@ -116,16 +118,14 @@ impl ProjectManager {
             self.catalog_root = root;
             self.project_parent = self.catalog_root.display().to_string();
             self.projects.clear();
+            self.project_filter.clear();
+            self.project_kind_filter = None;
             self.refresh_projects();
         }
     }
 
     fn add_project_to_catalog(&mut self, project: &ProjectInfo) {
-        if !self
-            .projects
-            .iter()
-            .any(|known| known.path == project.path)
-        {
+        if !self.projects.iter().any(|known| known.path == project.path) {
             self.projects.push(project.clone());
             self.projects
                 .sort_by_key(|info| info.path.to_string_lossy().to_lowercase());
@@ -262,7 +262,11 @@ impl ProjectManager {
         if name.is_empty()
             || !name
                 .chars()
-                .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
+                .next()
+                .is_some_and(|character| character.is_ascii_alphabetic())
+            || !name.chars().all(|character| {
+                character.is_ascii_alphanumeric() || matches!(character, '-' | '_')
+            })
         {
             self.add_output(
                 "\nUse a project name containing only letters, numbers, hyphens, or underscores.\n",
@@ -416,12 +420,12 @@ pub(crate) fn run() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1240.0, 800.0])
             .with_min_inner_size([900.0, 600.0])
-            .with_title("Rust Project Manager"),
+            .with_title("Project Manager"),
         ..Default::default()
     };
 
     eframe::run_native(
-        "Rust Project Manager",
+        "Project Manager",
         options,
         Box::new(|creation_context| {
             theme::apply(&creation_context.egui_ctx);
@@ -434,4 +438,18 @@ pub(crate) fn run() -> eframe::Result {
             Ok(Box::new(ProjectManager::with_saved_state(root, project)))
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn output_is_bounded() {
+        let mut manager = ProjectManager::with_saved_state(None, None);
+        manager.add_output("x".repeat(100_001));
+
+        assert!(manager.output.chars().count() <= 100_000);
+        assert_eq!(manager.output.chars().next(), Some('x'));
+    }
 }

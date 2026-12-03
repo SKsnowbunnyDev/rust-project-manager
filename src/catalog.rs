@@ -24,6 +24,19 @@ pub(crate) enum ProjectKind {
 }
 
 impl ProjectKind {
+    pub(crate) const fn all() -> &'static [Self] {
+        &[
+            Self::Rust,
+            Self::Python,
+            Self::Node,
+            Self::Go,
+            Self::DotNet,
+            Self::Maven,
+            Self::Gradle,
+            Self::CMake,
+        ]
+    }
+
     pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Rust => "Rust",
@@ -96,8 +109,18 @@ fn contains_extension(directory: &Path, extensions: &[&str]) -> bool {
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
-        .filter_map(|entry| entry.path().extension()?.to_str().map(str::to_owned))
-        .any(|extension| extensions.iter().any(|candidate| extension == *candidate))
+        .filter_map(|entry| {
+            entry
+                .path()
+                .extension()?
+                .to_str()
+                .map(str::to_ascii_lowercase)
+        })
+        .any(|extension| {
+            extensions
+                .iter()
+                .any(|candidate| extension.eq_ignore_ascii_case(candidate))
+        })
 }
 
 pub(crate) fn scan_projects(root: &Path) -> std::io::Result<Vec<ProjectInfo>> {
@@ -165,13 +188,25 @@ mod tests {
         fs::create_dir_all(&python).unwrap();
         fs::create_dir_all(&node_modules).unwrap();
         fs::write(rust.join("Cargo.toml"), "[package]\nname = \"rust-app\"\n").unwrap();
-        fs::write(python.join("pyproject.toml"), "[project]\nname = \"python-app\"\n").unwrap();
+        fs::write(
+            python.join("pyproject.toml"),
+            "[project]\nname = \"python-app\"\n",
+        )
+        .unwrap();
         fs::write(node_modules.join("package.json"), "{}").unwrap();
 
         let projects = scan_projects(&root).unwrap();
         assert_eq!(projects.len(), 2);
-        assert!(projects.iter().any(|project| project.kind == ProjectKind::Rust));
-        assert!(projects.iter().any(|project| project.kind == ProjectKind::Python));
+        assert!(
+            projects
+                .iter()
+                .any(|project| project.kind == ProjectKind::Rust)
+        );
+        assert!(
+            projects
+                .iter()
+                .any(|project| project.kind == ProjectKind::Python)
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -194,7 +229,10 @@ mod tests {
         }
 
         for (directory, _, expected_kind) in cases {
-            assert_eq!(detect_project(&root.join(directory)).unwrap().kind, expected_kind);
+            assert_eq!(
+                detect_project(&root.join(directory)).unwrap().kind,
+                expected_kind
+            );
         }
         fs::remove_dir_all(root).unwrap();
     }

@@ -111,18 +111,13 @@ pub(crate) fn actions(project: &ProjectInfo) -> Vec<ProjectAction> {
     }
 }
 
-pub(crate) fn command_for(
-    project: &ProjectInfo,
-    action: ProjectAction,
-) -> Option<CommandSpec> {
+pub(crate) fn command_for(project: &ProjectInfo, action: ProjectAction) -> Option<CommandSpec> {
     let command = match (project.kind, action) {
         (ProjectKind::Rust, ProjectAction::Build) => spec("cargo", &["build"]),
         (ProjectKind::Rust, ProjectAction::Run) => spec("cargo", &["run"]),
         (ProjectKind::Rust, ProjectAction::Test) => spec("cargo", &["test"]),
         (ProjectKind::Rust, ProjectAction::Check) => spec("cargo", &["check"]),
-        (ProjectKind::Rust, ProjectAction::Format) => {
-            spec("cargo", &["fmt", "--", "--check"])
-        }
+        (ProjectKind::Rust, ProjectAction::Format) => spec("cargo", &["fmt"]),
         (ProjectKind::Rust, ProjectAction::Lint) => {
             spec("cargo", &["clippy", "--", "-D", "warnings"])
         }
@@ -130,15 +125,9 @@ pub(crate) fn command_for(
             let script = python_entrypoint(&project.path)?;
             python_spec(&[script])
         }
-        (ProjectKind::Python, ProjectAction::Test) => {
-            python_spec(&["-m", "pytest"])
-        }
-        (ProjectKind::Python, ProjectAction::Check) => {
-            python_spec(&["-m", "compileall", "."])
-        }
-        (ProjectKind::Python, ProjectAction::Format) => {
-            python_spec(&["-m", "black", "."])
-        }
+        (ProjectKind::Python, ProjectAction::Test) => python_spec(&["-m", "pytest"]),
+        (ProjectKind::Python, ProjectAction::Check) => python_spec(&["-m", "compileall", "."]),
+        (ProjectKind::Python, ProjectAction::Format) => python_spec(&["-m", "black", "."]),
         (ProjectKind::Node, ProjectAction::Build) => npm_spec(&["run", "build"]),
         (ProjectKind::Node, ProjectAction::Run) => npm_spec(&["start"]),
         (ProjectKind::Node, ProjectAction::Test) => npm_spec(&["test"]),
@@ -160,21 +149,11 @@ pub(crate) fn command_for(
         }
         (ProjectKind::Maven, ProjectAction::Test) => maven_spec(&project.path, &["test"]),
         (ProjectKind::Maven, ProjectAction::Check) => maven_spec(&project.path, &["verify"]),
-        (ProjectKind::Gradle, ProjectAction::Build) => {
-            gradle_spec(&project.path, &["build"])
-        }
-        (ProjectKind::Gradle, ProjectAction::Test) => {
-            gradle_spec(&project.path, &["test"])
-        }
-        (ProjectKind::Gradle, ProjectAction::Check) => {
-            gradle_spec(&project.path, &["check"])
-        }
-        (ProjectKind::CMake, ProjectAction::Build) => {
-            spec("cmake", &["--build", "build"])
-        }
-        (ProjectKind::CMake, ProjectAction::Check) => {
-            spec("cmake", &["-S", ".", "-B", "build"])
-        }
+        (ProjectKind::Gradle, ProjectAction::Build) => gradle_spec(&project.path, &["build"]),
+        (ProjectKind::Gradle, ProjectAction::Test) => gradle_spec(&project.path, &["test"]),
+        (ProjectKind::Gradle, ProjectAction::Check) => gradle_spec(&project.path, &["check"]),
+        (ProjectKind::CMake, ProjectAction::Build) => spec("cmake", &["--build", "build"]),
+        (ProjectKind::CMake, ProjectAction::Check) => spec("cmake", &["-S", ".", "-B", "build"]),
         _ => return None,
     };
     Some(command)
@@ -240,7 +219,18 @@ fn wrapper_spec(
     }
 }
 
-pub(crate) fn create_project(parent: &Path, name: &str, kind: ProjectKind) -> Result<PathBuf, String> {
+pub(crate) fn create_project(
+    parent: &Path,
+    name: &str,
+    kind: ProjectKind,
+) -> Result<PathBuf, String> {
+    if !ProjectKind::creatable().contains(&kind) {
+        return Err(format!(
+            "Creating {} projects is not supported yet.",
+            kind.label()
+        ));
+    }
+
     let project = parent.join(name);
     fs::create_dir_all(parent).map_err(|error| {
         format!(
@@ -286,7 +276,8 @@ pub(crate) fn create_project(parent: &Path, name: &str, kind: ProjectKind) -> Re
             write_file(
                 &project.join("package.json"),
                 &format!(
-                    "{{\n  \"name\": \"{name}\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"scripts\": {{\n    \"build\": \"node --check index.js\",\n    \"start\": \"node index.js\",\n    \"test\": \"node --test\",\n    \"lint\": \"node --check index.js\"\n  }}\n}}\n"
+                    "{{\n  \"name\": \"{}\",\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"scripts\": {{\n    \"build\": \"node --check index.js\",\n    \"start\": \"node index.js\",\n    \"test\": \"node --test\",\n    \"lint\": \"node --check index.js\"\n  }}\n}}\n",
+                    name.to_ascii_lowercase()
                 ),
             )?;
             write_file(
@@ -298,14 +289,22 @@ pub(crate) fn create_project(parent: &Path, name: &str, kind: ProjectKind) -> Re
             create_directory(&project)?;
             write_file(
                 &project.join("go.mod"),
-                &format!("module example.com/{name}\n\ngo 1.22\n"),
+                &format!(
+                    "module example.com/{}\n\ngo 1.22\n",
+                    name.to_ascii_lowercase()
+                ),
             )?;
             write_file(
                 &project.join("main.go"),
                 "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"Hello from Go!\")\n}\n",
             )?;
         }
-        _ => return Err(format!("Creating {} projects is not supported yet.", kind_label(kind))),
+        _ => {
+            return Err(format!(
+                "Creating {} projects is not supported yet.",
+                kind_label(kind)
+            ));
+        }
     }
 
     Ok(project)
@@ -327,4 +326,57 @@ fn write_file(path: &Path, contents: &str) -> Result<(), String> {
 
 fn kind_label(kind: ProjectKind) -> &'static str {
     kind.label()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::detect_project;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn generated_python_node_and_go_projects_are_detectable_and_runnable() {
+        let root = std::env::temp_dir().join(format!(
+            "project-manager-templates-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let cases = [
+            ("python-app", ProjectKind::Python),
+            ("node-app", ProjectKind::Node),
+            ("go-app", ProjectKind::Go),
+        ];
+
+        for (name, kind) in cases {
+            let path = create_project(&root, name, kind).unwrap();
+            let detected = detect_project(&path).unwrap();
+            assert_eq!(detected.kind, kind);
+            assert!(actions(&detected).contains(&ProjectAction::Run));
+            assert!(command_for(&detected, ProjectAction::Run).is_some());
+        }
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn python_project_without_entrypoint_does_not_offer_run() {
+        let root = std::env::temp_dir().join(format!(
+            "project-manager-python-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.join("pyproject.toml"), "[project]\nname=\"library\"\n").unwrap();
+
+        let project = detect_project(&root).unwrap();
+        assert!(!actions(&project).contains(&ProjectAction::Run));
+        assert!(command_for(&project, ProjectAction::Run).is_none());
+        fs::remove_dir_all(root).unwrap();
+    }
 }
